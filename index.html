@@ -182,11 +182,11 @@
         // 1. LINK DỮ LIỆU GOOGLE SHEET CỦA WEB
         const GOOGLE_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRAb1YZ1F5eH0CM5u7CGph-4qmgZoVjXf5QvWX90T-1sjhggBM7SM0ROCmpJYontZv8UxXDccsAKzGW/pub?gid=0&single=true&output=csv';
         
-        // 2. LINK APPS SCRIPT CỦA BẠN ĐÃ ĐƯỢC CHÈN VÀO ĐÂY:
+        // 2. LINK APPS SCRIPT CỦA BẠN:
         const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxjRuLHdzyh3bC6Z0Fr9zNFX4yhgE8g69_Tl8QkXp_H05W1DGamKoWVQ78KvDqPjjvk/exec"; 
         
-        // 3. Đã xóa link quảng cáo số 3 và 4 theo yêu cầu
-       const AD_LINKS = [
+        // 3. DANH SÁCH LINK QUẢNG CÁO
+        const AD_LINKS = [
             'https://vt.tiktok.com/ZS9PCdtrdf8rV-xqyzz/',
             'https://vt.tiktok.com/ZS9PVeqCJxtA2-aX4vQ/'
         ];
@@ -213,6 +213,16 @@
         function showPopup(id) { let el = document.getElementById(id); el.style.display = 'flex'; setTimeout(() => { el.style.opacity = '1'; }, 10); }
         function closePopup(id) { let el = document.getElementById(id); el.style.opacity = '0'; setTimeout(() => { el.style.display = 'none'; }, 300); }
 
+        // Hàm chuẩn hóa URL (tránh lỗi 404 GitHub nếu ô trong Sheet thiếu https://)
+        function normalizeUrl(url) {
+            if (!url) return "";
+            let clean = url.trim();
+            if (clean && !clean.startsWith('http://') && !clean.startsWith('https://')) {
+                return 'https://' + clean;
+            }
+            return clean;
+        }
+
         let currentAdIndex = 0;
         let globalData = [];
         let activeVideoUrl = "";
@@ -228,7 +238,6 @@
             let url = `${SCRIPT_URL}?type=${type}`;
             if(type === 'video') url += `&name=${encodeURIComponent(value)}`;
             if(type === 'ad') url += `&link=${encodeURIComponent(value)}`;
-            // Chạy ngầm, không ảnh hưởng web
             fetch(url, { mode: 'no-cors' }).catch(e => console.log("Tracking error"));
         }
 
@@ -260,11 +269,9 @@
             
             dataArray.forEach(item => {
                 let titleText = item['Tên Video'] ? item['Tên Video'].trim() : 'Video Cosplay';
-                let coverLink = item['Link Ảnh Bìa'].trim();
-                let videoLink = item['Link Video'].trim();
+                let coverLink = normalizeUrl(item['Link Ảnh Bìa']);
+                let videoLink = normalizeUrl(item['Link Video']);
                 let dateText = item['Ngày cập nhật'] ? item['Ngày cập nhật'].trim() : 'Đang cập nhật';
-                
-                // KIỂM TRA VIDEO CÓ HOT KHÔNG
                 let isHot = item['Hot'] && item['Hot'].trim().toLowerCase() === 'có';
 
                 const card = document.createElement('div');
@@ -274,7 +281,6 @@
                 const imgContainer = document.createElement('div');
                 imgContainer.className = 'img-container';
                 
-                // NẾU HOT THÌ THÊM HUY HIỆU VÀO GÓC
                 if(isHot) {
                     let hotBadge = document.createElement('div');
                     hotBadge.className = 'badge-hot';
@@ -318,16 +324,15 @@
         }
         document.getElementById('searchInput').addEventListener('keyup', doSearch);
 
-        // XỬ LÝ CLICK QUẢNG CÁO
+        // XỬ LÝ CLICK QUẢNG CÁO (Đã sửa AD_LINKS đúng tên biến)
         document.getElementById('btn-watch-single').addEventListener('click', function() {
             if(!activeVideoUrl) return;
 
-            if (!adClicked) {
-                currentAdUrl = adLinks[currentAdIndex];
+            if (!adClicked && AD_LINKS.length > 0) {
+                currentAdUrl = AD_LINKS[currentAdIndex];
                 window.open(currentAdUrl, '_blank');
-                currentAdIndex = (currentAdIndex + 1) % adLinks.length;
+                currentAdIndex = (currentAdIndex + 1) % AD_LINKS.length;
                 
-                // --- BẮN THỐNG KÊ QUẢNG CÁO NGẦM VỀ GOOGLE SHEET ---
                 trackData('ad', currentAdUrl);
 
                 countdownTime = 6;
@@ -374,10 +379,7 @@
             if(activeVideoUrl) {
                 adClicked = true; 
                 window.open(activeVideoUrl, '_blank');
-                
-                // --- BẮN THỐNG KÊ VIDEO NGẦM VỀ GOOGLE SHEET ---
                 trackData('video', activeVideoTitle);
-                
                 closePopup('link-popup');
             }
         });
